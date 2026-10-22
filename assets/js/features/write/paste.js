@@ -65,8 +65,48 @@ function styleFilterHook(node, data) {
  *   - Google Docs wraps an entire paste in `<b style="font-weight:normal">`
  *     to "reset" styling; left alone that would bold the whole document, so
  *     it is swapped for a plain `<span>` before the allowlist runs.
+ *   - `<div>` is not on the allowlist, so DOMPurify unwraps it and every
+ *     line it held runs into the next ("FREE" + "PREMIUM" → "FREEPREMIUM").
+ *     Chrome's contenteditable makes one per Enter, and code editors paste
+ *     one per line inside a `white-space:pre` wrapper. The wrapper becomes a
+ *     `<pre>` with its lines and spacing kept; any other leaf div becomes a
+ *     `<p>`, and a div holding blocks is unwrapped around them.
  */
+const BLOCKS = /^(DIV|P|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|TABLE|TR|HR)$/;
+
+/** An element's text with its line structure: <br> and block ends as newlines. */
+function linesOf(node) {
+  let out = '';
+  node.childNodes.forEach(c => {
+    if (c.nodeType === 3) out += c.data;
+    else if (c.tagName === 'BR') out += '\n';
+    else if (c.nodeType === 1) {
+      out += linesOf(c);
+      if (BLOCKS.test(c.tagName) && !out.endsWith('\n')) out += '\n';
+    }
+  });
+  return out;
+}
+
+function keepLines(root) {
+  [...root.querySelectorAll('[style]')].forEach(node => {
+    if (node.tagName === 'PRE' || !root.contains(node)) return;
+    if (!/^(pre|break-spaces)/i.test((node.style && node.style.whiteSpace) || '')) return;
+    const pre = document.createElement('pre');
+    pre.textContent = linesOf(node).replace(/\n$/, '');
+    node.replaceWith(pre);
+  });
+  [...root.querySelectorAll('div')].reverse().forEach(div => {
+    if ([...div.children].some(c => BLOCKS.test(c.tagName))) { div.replaceWith(...div.childNodes); return; }
+    const p = document.createElement('p');
+    while (div.firstChild) p.appendChild(div.firstChild);
+    if (!p.firstChild) p.appendChild(document.createElement('br'));
+    div.replaceWith(p);
+  });
+}
+
 function neutralizeQuirks(root) {
+  keepLines(root);
   [...root.querySelectorAll('*')].forEach(node => {
     if (/^o:p$/i.test(node.tagName)) { node.remove(); return; }
     if (!/^(B|STRONG)$/.test(node.tagName)) return;

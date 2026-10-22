@@ -889,20 +889,22 @@ ok('font defaults to hand', box().font === 'hand');
 click(qa('#cFonts button').find(b => b.dataset.font === 'hand'));
 await wait(60);
 ok('font changed on the selection', box().font === 'hand', String(box().font));
+/* Each line is its own <text>; font, size and anchor sit on the label group. */
 const label = [...d.querySelectorAll('#scene text')].find(t => t.textContent === 'Ingest');
-ok('the font reaches the SVG', /Caveat/.test(label.getAttribute('font-family')), label.getAttribute('font-family'));
+const labelGroup = label.closest('g.label');
+ok('the font reaches the SVG', /Caveat/.test(labelGroup.getAttribute('font-family')), labelGroup.getAttribute('font-family'));
 /* Centring is arithmetic, not dominant-baseline: the baseline of a single
    line must sit half a cap height below the shape's middle. */
 const centreY = box().y + box().h / 2;
-const fontSize = Number(label.getAttribute('font-size'));
+const fontSize = Number(labelGroup.getAttribute('font-size'));
 const baseline = Number(label.getAttribute('y'));
-ok('text is horizontally centred', label.getAttribute('text-anchor') === 'middle' &&
+ok('text is horizontally centred', labelGroup.getAttribute('text-anchor') === 'middle' &&
   Number(label.getAttribute('x')) === box().x + box().w / 2,
   label.getAttribute('x') + ' vs ' + (box().x + box().w / 2));
 ok('text is vertically centred on the shape',
   Math.abs(baseline - (centreY + fontSize * 0.35)) < 0.02,
   'baseline ' + baseline + ' for centre ' + centreY + ' at ' + fontSize + 'px');
-ok('centring does not depend on dominant-baseline', !label.hasAttribute('dominant-baseline'));
+ok('centring does not depend on dominant-baseline', !label.hasAttribute('dominant-baseline') && !labelGroup.hasAttribute('dominant-baseline'));
 
 /* A CSS font-family on .label would outrank the per-shape attribute. */
 const canvasCss = await readFile(resolve(here, '../assets/css/canvas.css'), 'utf8');
@@ -914,11 +916,11 @@ const twoLineShape = box();
 await clickShape(twoLineShape);
 click(q('#cLabel'));
 await setText('Ingest\nqueue');
-const multi = [...d.querySelectorAll('#scene text')].find(t => t.textContent.startsWith('Ingest'));
-const spans = [...multi.querySelectorAll('tspan')];
-ok('a wrapped label keeps its block centred', spans.length === 2 &&
-  Number(multi.getAttribute('y')) < centreY,
-  spans.length + ' lines, first baseline ' + multi.getAttribute('y'));
+const multi = [...d.querySelectorAll('#scene text')].find(t => t.textContent === 'Ingest');
+const lines = [...multi.closest('g.label').querySelectorAll('text')];
+ok('a wrapped label keeps its block centred', lines.length === 2 &&
+  Number(lines[0].getAttribute('y')) < centreY && Number(lines[1].getAttribute('y')) > centreY,
+  lines.length + ' lines, first baseline ' + lines[0].getAttribute('y'));
 click(qa('#cFonts button').find(b => b.dataset.font === 'sans'));
 await wait(40);
 
@@ -2853,6 +2855,11 @@ ok('drops a non-allowlisted style property', !/mso-height-rule/.test(styled) && 
 
 const classed = sanitizeHtml('<p class="MsoNormal" id="foo">x</p>');
 ok('drops class and id attributes', !/class=/.test(classed) && !/id=/.test(classed));
+
+const divLines = sanitizeHtml('UserTier<div>FREE</div><div><br></div><div>PREMIUM</div>');
+ok('keeps div lines apart (contenteditable Enter)', divLines === 'UserTier<p>FREE</p><p><br></p><p>PREMIUM</p>', divLines);
+const codePaste = sanitizeHtml('<div style="white-space: pre;"><div><span>enum Tier {</span></div><div><span>  FREE</span></div></div>');
+ok('keeps a code editor paste’s lines and indent', codePaste === '<pre>enum Tier {\n  FREE</pre>', codePaste);
 
 const wordPaste = sanitizeHtml('<p>before</p><o:p>&nbsp;</o:p><p>after</p>');
 ok('drops Word’s <o:p> marker', !/o:p/i.test(wordPaste));
