@@ -58,6 +58,7 @@ import { addWriteDoc, duplicateWriteDoc, removeWriteDoc, renameWriteDoc, updateW
 import * as cmds from '../features/write/commands.js';
 import { attachAutoformat, createWriteShortcuts } from '../features/write/shortcuts.js';
 import { isZen, setZen } from '../features/focus.js';
+import { lastOpen, setOpen } from '../features/session.js';
 import * as writePaste from '../features/write/paste.js';
 import * as writeImages from '../features/write/images.js';
 import * as writeSearch from '../features/write/search.js';
@@ -118,6 +119,7 @@ export function openWriteDoc(id) {
   build();
   if (docId !== null && docId !== id) flushWrite();
   docId = rec.id;
+  setOpen('write', docId);
   sheetEl.innerHTML = rec.html || '';
   pageEl.dataset.pageStyle = rec.page.style;
   pageEl.dataset.tint = rec.page.tint;
@@ -987,7 +989,7 @@ on(EVENTS.VIEW, name => {
   if (name === 'write') {
     build();
     if (docId === null) {
-      const rec = writeDocsByRecency()[0];
+      const rec = lastOpen('write') || writeDocsByRecency()[0];
       if (rec) { openWriteDoc(rec.id); return; }
     }
     renderWriteDocs();

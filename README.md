@@ -42,7 +42,7 @@ Optional, and only needed for development:
 
 ```bash
 npm install
-npm test      # integration smoke test: 779 assertions through the real module graph
+npm test      # integration smoke test: 789 assertions through the real module graph
 npm run lint  # ESLint; no-undef is what catches a missing import with no bundler
 ```
 
@@ -74,7 +74,7 @@ assets/
     md/renderer.js          marked → DOMPurify → highlight.js → enhancements
     features/               theme · highlight · library · workspaces · panes ·
                             pane-resize · notes · note-images · exporter ·
-                            focus · drawings · jsondocs · compares
+                            focus · drawings · jsondocs · compares · session
     features/convert/       loader · pdf · sheet — other formats, into Markdown
     features/speech/        text · voices · system · kokoro · kokoro-worker · player
     features/canvas/        model · editor
@@ -134,6 +134,13 @@ IndexedDB (`folio`, stores `files` / `notes` / `prefs` / `drawings` / `jsondocs`
 an in-memory fallback so a browser that blocks storage degrades to session-only
 instead of breaking. Writes go through `persist()`, which never rejects — it warns
 once and carries on. Nothing uses `localStorage`.
+
+### The address
+
+What is open is written after the `#` by `features/session.js`, so a reload comes back
+to it: `#read?1=report.pdf&2=notes.md`. Only names go in the address; the contents come
+from the library in this browser, so a link does not carry a document to someone else.
+It is kept after the `#` because browsers never send that part to the server.
 
 ### Security
 

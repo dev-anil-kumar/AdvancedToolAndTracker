@@ -24,6 +24,7 @@ import { htmldocs, htmlDocById, htmlDocsByRecency } from '../core/state.js';
 import { route } from '../core/router.js';
 import { toast } from '../core/toast.js';
 import { saveOneFile } from '../features/exporter.js';
+import { lastOpen, setOpen } from '../features/session.js';
 import {
   addHtmlDoc, deriveHtmlName, loadHtmlFromUrl, removeHtmlDoc, renameHtmlDoc, updateHtmlDoc
 } from '../features/htmldocs.js';
@@ -57,6 +58,7 @@ export function openHtmlDoc(id) {
   if (!rec) { toast('That page is no longer here.'); return; }
   build();
   docId = rec.id;
+  setOpen('html', docId);
   load(rec.text);
   route('html');
 }
@@ -522,7 +524,7 @@ document.addEventListener('keydown', e => {
 on(EVENTS.HTMLDOCS, () => { renderHtmlDocs(); syncToolbar(); });
 on(EVENTS.VIEW, name => {
   if (name === 'html') {
-    const latest = docId === null && htmlDocsByRecency()[0];
+    const latest = docId === null && (lastOpen('html') || htmlDocsByRecency()[0]);
     if (latest) { openHtmlDoc(latest.id); return; }
     build(); render();
   }

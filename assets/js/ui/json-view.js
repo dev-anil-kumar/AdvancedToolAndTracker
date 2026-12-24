@@ -26,6 +26,7 @@ import { jsonDocById, jsondocs, jsonDocsByRecency } from '../core/state.js';
 import { route } from '../core/router.js';
 import { toast } from '../core/toast.js';
 import { saveOneFile } from '../features/exporter.js';
+import { lastOpen, setOpen } from '../features/session.js';
 import {
   addJsonDoc, deriveJsonName, loadJsonFromUrl, removeJsonDoc, renameJsonDoc, updateJsonDoc
 } from '../features/jsondocs.js';
@@ -65,6 +66,7 @@ export function openJsonDoc(id) {
   if (!rec) { toast('That document is no longer here.'); return; }
   build();
   docId = rec.id;
+  setOpen('json', docId);
   load(rec.text);
   route('json');
 }
@@ -860,7 +862,7 @@ document.addEventListener('keydown', e => {
 on(EVENTS.JSONDOCS, () => { renderJsonDocs(); syncToolbar(); });
 on(EVENTS.VIEW, name => {
   if (name === 'json') {
-    const latest = docId === null && jsonDocsByRecency()[0];
+    const latest = docId === null && (lastOpen('json') || jsonDocsByRecency()[0]);
     if (latest) { openJsonDoc(latest.id); return; }
     build(); render();
   }

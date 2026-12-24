@@ -8,6 +8,7 @@ import { CANVAS_THEMES, FILLS, FONTS, INKS } from '../core/config.js';
 import { $, $$, el } from '../core/dom.js';
 import { formatWhen, plural } from '../core/format.js';
 import { isZen, setZen } from '../features/focus.js';
+import { lastOpen, setOpen } from '../features/session.js';
 import { drawingById, drawings, drawingsByRecency } from '../core/state.js';
 import { route } from '../core/router.js';
 import { toast } from '../core/toast.js';
@@ -60,6 +61,7 @@ export function openDrawing(id) {
   if (!rec) { toast('That drawing is no longer here.'); return; }
   initCanvas();
   loadScene(toScene(rec));
+  setOpen('canvas', rec.id);
   route('canvas');
   requestAnimationFrame(render);
 }
@@ -68,6 +70,7 @@ export async function newDrawing() {
   initCanvas();
   const scene = await createDrawing('Untitled drawing');
   loadScene(scene);
+  setOpen('canvas', scene.id);
   route('canvas');
   requestAnimationFrame(render);
   /* Keep whatever tool was last used — text box by default on a first visit. */
@@ -302,6 +305,7 @@ export async function importFiles(list) {
       const scene = await importDrawing(await file.text(), file.name.replace(/\.json$/i, ''));
       initCanvas();
       loadScene(scene);
+      setOpen('canvas', scene.id);
       route('canvas');
       requestAnimationFrame(() => { fitView(); render(); });
     } catch (err) {
@@ -419,9 +423,9 @@ $('#canvasHost').addEventListener('drop', e => {
 
 on(EVENTS.DRAWINGS, renderDrawings);
 on(EVENTS.VIEW, name => {
-  /* Arriving with nothing open (a refresh on #canvas) reopens the latest drawing. */
+  /* Arriving with nothing open (a refresh on #canvas) reopens the one that was open, else the latest. */
   if (name === 'canvas' && !activeScene()) {
-    const latest = drawingsByRecency()[0];
+    const latest = lastOpen('canvas') || drawingsByRecency()[0];
     if (latest) { openDrawing(latest.id); return; }
   }
   if (name === 'canvas' && activeScene()) requestAnimationFrame(render);

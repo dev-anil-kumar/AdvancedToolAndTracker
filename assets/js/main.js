@@ -30,6 +30,7 @@ import { handleFiles, openSample } from './features/library.js';
 import { sniff } from './features/convert/index.js';
 import { addWorkspace, selectWorkspace } from './features/workspaces.js';
 import { closeAllPanes } from './features/panes.js';
+import { restoreSession } from './features/session.js';
 import { isZen, setZen } from './features/focus.js';
 import { loadSpeech } from './features/speech/player.js';
 
@@ -132,6 +133,7 @@ addEventListener('drop', e => {
   addWorkspace('Tab 1', { quiet: true });
   setActiveWs(workspaces[0].id);
   selectWorkspace(workspaces[0].id);
+  restoreSession();
 
   renderHome();
   renderNotes();

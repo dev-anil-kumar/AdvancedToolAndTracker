@@ -44,6 +44,11 @@ export function openDoc(id, wsId) {
   return pane;
 }
 
+/** Put a document back after a reload: no navigation, and not a new opening. */
+export function restorePane(rec, wsId) {
+  if (!findPane(rec.id, wsId)) createPane(rec, wsId);
+}
+
 function createPane(rec, wsId) {
   const key = uid();
   const node = el('section', 'pane');

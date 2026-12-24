@@ -3254,6 +3254,63 @@ q('#noteDlg').close();
 d.querySelector('#noteDlg').dispatchEvent(new window.Event('close'));
 ok('the controls come back out when it closes', !q('#speech').closest('dialog') && !q('#speakPop').closest('dialog'));
 
+section('reloading comes back to what was open');
+{
+  const store = await import('../assets/js/core/state.js');
+  const { addDoc } = await import('../assets/js/features/library.js');
+  const panesMod = await import('../assets/js/features/panes.js');
+  const wsMod = await import('../assets/js/features/workspaces.js');
+  const { addJsonDoc } = await import('../assets/js/features/jsondocs.js');
+  const jsonView = await import('../assets/js/ui/json-view.js');
+  const { restoreSession } = await import('../assets/js/features/session.js');
+  const params = () => new URLSearchParams(window.location.hash.split('?')[1] || '');
+  const names = (ws) => store.panesIn(ws.id).map(p => store.fileById(p.fileId).name).join('|');
+  const closeAll = () => {
+    while (store.workspaces.length > 1) wsMod.closeWorkspace(store.workspaces.at(-1).id);
+    panesMod.closeAllPanes();
+  };
+  closeAll();
+  const one = await addDoc({ name: 'my report & co.pdf', kind: 'pdf', content: '# One' });
+  const two = await addDoc({ name: 'two.md', content: '# Two' });
+  panesMod.openDoc(one.id);
+  panesMod.openDoc(two.id);
+  await wait(20);
+  ok('open files are numbered in the address', window.location.hash.startsWith('#read?') &&
+    params().get('1') === one.name && params().get('2') === 'two.md', window.location.hash);
+  ok('and never in the part a server sees', window.location.search === '');
+
+  const twin = await addDoc({ name: 'two.md', content: '# Another two' });
+  wsMod.addWorkspace();
+  panesMod.openDoc(twin.id);
+  const j1 = await addJsonDoc({ name: 'older.json', text: '{"a":1}' });
+  await addJsonDoc({ name: 'newer.json', text: '{"b":1}' });
+  jsonView.openJsonDoc(j1.id);
+  await wait(20);
+  ok('each section names its own', window.location.hash.startsWith('#json?') && params().get('json') === 'older.json');
+  ok('reading tabs are kept apart', params().get('1.1') === one.name && params().get('tab') === '2');
+  const address = window.location.hash;
+
+  closeAll();
+  await wait(20);
+  ok('closing takes the names out again', !params().has('1') && !params().has('1.1'));
+  window.history.replaceState(null, '', address);
+  restoreSession();
+  ok('the tabs and their files come back in order', store.workspaces.length === 2 &&
+    names(store.workspaces[0]) === one.name + '|two.md' && store.activeWs === store.workspaces[1].id);
+  ok('of two files with one name, the right one', store.panesIn(store.workspaces[1].id)[0].fileId === twin.id);
+  await wait(20);
+  ok('and the address is unchanged by it', window.location.hash === address, window.location.hash);
+
+  window.location.hash = '#no-such-heading';
+  await wait(40);
+  ok('a dead link in a document does not lose the place', window.location.hash === address);
+
+  window.history.replaceState(null, '', '#read?1=gone.md');
+  restoreSession();
+  ok('a file that is not here is said so', /gone\.md/.test(q('#toast').textContent));
+  closeAll();
+}
+
 section('home: clearing saved data');
 const { dbAll } = await import('../assets/js/core/db.js');
 click(q('#tab-home'));

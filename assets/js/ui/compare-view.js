@@ -43,6 +43,7 @@ import {
   autoStrategy, blocksOf, compare, createSyntax, detectPair, foldRows, optionsFor, unifiedPatch
 } from '../features/diff/index.js';
 import { saveOneFile } from '../features/exporter.js';
+import { lastOpen, setOpen } from '../features/session.js';
 
 /* ---------- State ---------- */
 
@@ -71,6 +72,9 @@ let picking = 'a';
 let pickWay = 'file';
 let ready = false;
 let widths = { a: 0, b: 0 };
+
+/** Which kept comparison this is, if it is one. */
+function keepOpen(id) { recId = id; setOpen('compare', id); }
 
 /* ---------- Building, once ---------- */
 
@@ -156,7 +160,7 @@ export function openCompare(id) {
   const rec = compareById(id);
   if (!rec) { toast('That comparison is no longer here.'); return; }
   build();
-  recId = rec.id;
+  keepOpen(rec.id);
   name = rec.name;
   sideA = side(rec.a);
   sideB = side(rec.b);
@@ -172,7 +176,7 @@ export function openCompare(id) {
 /** Start a fresh comparison from two sides, either of which may be missing. */
 export function startCompare(a, b, title) {
   build();
-  recId = null;
+  keepOpen(null);
   name = title || '';
   if (a) sideA = side(a);
   if (b) sideB = side(b);
@@ -192,7 +196,7 @@ export function acceptCompareDrop(dropped) {
     try {
       if (dropped.length >= 2) {
         const [a, b] = await Promise.all([readSideFile(dropped[0]), readSideFile(dropped[1])]);
-        recId = null; name = ''; touched = false;
+        keepOpen(null); name = ''; touched = false;
         sideA = a; sideB = b;
       } else {
         const one = await readSideFile(dropped[0]);
@@ -719,14 +723,14 @@ function queueSave() {
 async function keep() {
   if (!sideA || !sideB) return;
   const rec = await addCompare({ name: name || deriveCompareName(sideA, sideB), a: sideA, b: sideB, opts });
-  recId = rec.id;
+  keepOpen(rec.id);
   name = rec.name;
   syncChrome();
   toast('Kept “' + rec.name + '”. It is on your Home page.');
 }
 
 function closeCurrent() {
-  recId = null;
+  keepOpen(null);
   name = '';
   sideA = null; sideB = null;
   result = null; rows = []; view = []; flat = []; blocks = [];
@@ -943,7 +947,7 @@ $('#compareInput').addEventListener('change', async e => {
     if (chosen.length >= 2) {
       const [a, b] = await Promise.all([readSideFile(chosen[0]), readSideFile(chosen[1])]);
       $('#cmpDlg').close();
-      recId = null; name = ''; touched = false;
+      keepOpen(null); name = ''; touched = false;
       sideA = a; sideB = b;
       opened = new Set();
       run();
@@ -1028,8 +1032,8 @@ document.addEventListener('keydown', e => {
 on(EVENTS.COMPARES, () => { renderCompares(); syncChrome(); });
 on(EVENTS.VIEW, viewName => {
   if (viewName !== 'compare') return;
-  /* Arriving with nothing open (a refresh on #compare) reopens the latest one. */
-  const latest = recId === null && !sideA && !sideB && comparesByRecency()[0];
+  /* Arriving with nothing open (a refresh on #compare) reopens the one that was open, else the latest. */
+  const latest = recId === null && !sideA && !sideB && (lastOpen('compare') || comparesByRecency()[0]);
   if (latest) { openCompare(latest.id); return; }
   build();
   /* The panes had no height while the view was hidden, so nothing was drawn. */
