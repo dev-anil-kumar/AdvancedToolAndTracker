@@ -1,0 +1,49 @@
+/* ---------------------------------------------------------------
+   Reading aloud: the bar, the voice settings, and the light that
+   follows the voice through the text.
+   --------------------------------------------------------------- */
+
+.speech{
+  position:fixed;z-index:85;left:50%;bottom:16px;transform:translateX(-50%);
+  width:min(94vw,560px);color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--pop);
+}
+.speech-bar{display:flex;align-items:center;gap:4px;padding:8px}
+.speech-now{flex:1;min-width:0;padding:0 8px}
+.speech-text{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.speech-sub{
+  font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.speech-panel{
+  display:flex;flex-direction:column;gap:10px;padding:14px 14px 12px;border-bottom:1px solid var(--line);
+  max-height:calc(100vh - 160px);overflow-y:auto;
+}
+.speech-row{display:flex;align-items:center;gap:10px;font-size:13px}
+.speech-row > label{flex:none;width:58px;color:var(--ink-2)}
+.speech-row input[type="range"]{flex:1;min-width:0;accent-color:var(--accent)}
+.speech-row output{flex:none;width:44px;text-align:right;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.speech-pick{
+  flex:1;min-width:0;font:inherit;font-size:13px;padding:5px 8px;border-radius:7px;
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);
+}
+.speech-note{margin:-2px 0 0 68px;font-size:12px;line-height:1.5;color:var(--ink-3)}
+.speech-checks{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--ink-2)}
+.speech-checks label{display:inline-flex;align-items:center;gap:6px}
+.speech-checks input{accent-color:var(--accent);margin:0}
+.speech-checks .link{margin-left:auto}
+
+/* A message must not land on top of the bar. */
+body.speech-open .toast{bottom:88px}
+body.speech-open .pane-body,
+body.speech-open .notes-page{padding-bottom:110px}
+
+/* Drawn over the text by the browser; nothing is added to the document. */
+::highlight(folio-speech){background-color:color-mix(in srgb, var(--accent) 16%, transparent)}
+::highlight(folio-speech-word){background-color:color-mix(in srgb, var(--accent) 42%, transparent)}
+
+@media (max-width:560px){
+  .speech{bottom:8px}
+  .speech-note{margin-left:0}
+}
+@media print{.speech,.selpop{display:none !important}}

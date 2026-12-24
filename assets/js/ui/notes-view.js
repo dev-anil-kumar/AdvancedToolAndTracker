@@ -8,7 +8,7 @@
  * A written note's body is Markdown and goes through the same renderer as a
  * document, with its image references resolved on the way in.
  */
-import { on, EVENTS } from '../core/bus.js';
+import { emit, on, EVENTS } from '../core/bus.js';
 import { NOTE_CLAMP_CHARS, NOTE_CLAMP_LINES } from '../core/config.js';
 import { $, cssEscape, el, prefers } from '../core/dom.js';
 import { formatBytes, formatWhen, plural } from '../core/format.js';
@@ -160,6 +160,11 @@ function noteCard(note, docExists) {
     });
     acts.appendChild(ex);
   }
+  const listen = el('button', 'btn tiny ghost', 'Listen');
+  listen.type = 'button';
+  listen.title = 'Read this note aloud';
+  listen.addEventListener('click', () => emit(EVENTS.LISTEN, li));
+  acts.appendChild(listen);
   const save = el('button', 'btn tiny ghost', 'Save');
   save.type = 'button';
   save.title = 'Save this note as a .md file';

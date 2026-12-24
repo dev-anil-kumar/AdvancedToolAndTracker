@@ -42,7 +42,7 @@ Optional, and only needed for development:
 
 ```bash
 npm install
-npm test      # integration smoke test: 533 assertions through the real module graph
+npm test      # integration smoke test: 779 assertions through the real module graph
 npm run lint  # ESLint; no-undef is what catches a missing import with no bundler
 ```
 
@@ -66,6 +66,7 @@ assets/
     canvas.css              tool strip, drawing surface, shapes
     json.css                JSON toolbar, tree, table, code, source pane
     compare.css             compare toolbar, the two panes, rows, ribbon
+    speech.css              the reading-aloud bar, its settings, the moving highlight
     responsive.css          breakpoints, and the last word on [hidden]
   js/
     main.js                 wiring and boot
@@ -75,6 +76,7 @@ assets/
                             pane-resize · notes · note-images · exporter ·
                             focus · drawings · jsondocs · compares
     features/convert/       loader · pdf · sheet — other formats, into Markdown
+    features/speech/        text · voices · system · kokoro · kokoro-worker · player
     features/canvas/        model · editor
     features/json/          model · tree · table · graph · code
     features/diff/          myers · histogram · text · tokens · syntax ·
@@ -139,10 +141,15 @@ All Markdown is parsed by `marked` and sanitised by `DOMPurify` before it reache
 DOM; `md/renderer.js` is the only module that writes HTML. Fetching a URL is the only
 network request the app makes on its own.
 
+Reading aloud can add two more, both your choice. A system voice marked *online* is run by
+its provider (Google, Microsoft), so the text you play is sent there; the automatic voice
+is an offline one whenever the device has one for the language. A natural voice downloads its model from jsDelivr and
+Hugging Face, and after that the text stays in the browser.
+
 ### Dependencies
 
-All pinned, all from a CDN. The first four are loaded by `index.html`; the last two are
-fetched the first time a file needs them:
+All from a CDN, and pinned. The first four are loaded by `index.html`; the rest are
+fetched the first time something needs them:
 
 | Library | Version | Why | Loaded |
 | --- | --- | --- | --- |
@@ -152,14 +159,26 @@ fetched the first time a file needs them:
 | Google Fonts | — | Source Serif 4 and Inter | always |
 | pdf.js | 3.11.174 | Reading the text out of a PDF | on demand |
 | SheetJS | 0.18.5 | Reading a workbook | on demand |
+| [kokoro-js](https://github.com/hexgrad/kokoro) | 1.2.1 | Natural voices | when one is chosen |
 
-Those last two are together some ten times the size of Folio, and most sessions never
+pdf.js and SheetJS are together some ten times the size of Folio, and most sessions never
 open a PDF or a spreadsheet, so loading them up front would make every visit pay for a
 feature most visits do not use. `features/convert/loader.js` appends the script the first
 time one is needed and caches the promise; a library already on the page is used as it
 stands, which is also what lets the tests supply their own.
 
-Compare adds none either. `features/diff/` is Myers' algorithm, histogram anchoring,
+kokoro-js (Apache-2.0) fetches the Kokoro-82M model (Apache-2.0) itself, and always the
+current one: this version has no way to pin the model. It also contains a build of eSpeak NG,
+which is GPL-3.0 — worth knowing before shipping Folio inside something closed.
+
+The rest of reading aloud is the browser's own Web Speech API. No library is used for it,
+but the ways its implementations differ were learned from
+[easy-speech](https://github.com/leaonline/easy-speech) and
+[Read Aloud](https://github.com/ken107/read-aloud) (MIT), and
+[Readium Speech](https://github.com/readium/speech) (BSD-3-Clause), whose lists of novelty
+and low-quality voices are followed here.
+
+Compare adds no dependencies. `features/diff/` is Myers' algorithm, histogram anchoring,
 detection and a small tokeniser, written out — some four hundred lines of algorithm
 against the several hundred kilobytes a diff library would have cost, and the reason the
 same code can run in a worker without a bundler to make a second copy of it.
@@ -203,6 +222,23 @@ distinction a reader of unfamiliar data needs.
     after the file rather than after the format (`report.pdf` → `report.md`).
 - **Reading tabs** — independent sets of open documents; the same document can be open
   in more than one tab.
+- **Reading aloud** — select text anywhere and choose *Listen*, or press
+  <kbd>⌘</kbd><kbd>⇧</kbd><kbd>U</kbd>: reading panes, notes, the Write sheet, the note
+  editor, JSON, the HTML preview and source, comparisons, and a canvas text block while you
+  edit it. With nothing selected, the speaker button in the header reads the whole document.
+  - **Voices** — every voice the device has, grouped by language, plus 28 natural English
+    ones (American and British) that you can download. Text in another script is handed to a
+    voice that can read it, sentence by sentence.
+  - **Settings** — voice, speed (0.5–3×; natural voices up to 2×), pitch (system voices
+    only), volume, highlighting, and whether to skip code blocks. All of it can be changed
+    in mid-sentence, and is remembered.
+  - **Following along** — the sentence is lit, and the word too when the voice reports it.
+    It is painted with the CSS Custom Highlight API, so nothing is added to the document —
+    which is what makes it safe on a sheet you are editing. The page scrolls with the voice
+    until you scroll away yourself. Text fields are read but cannot be lit.
+  - **Natural voices** run on the graphics card (325 MB download, faster than speech) or the
+    processor (92 MB, but slower than speech, so expect pauses). They are not offered on
+    iPhone or iPad, where the model can crash the browser.
 - **Panes** — laid out as rows of *N* (configurable, 1–6). Drag any divider to resize,
   in either axis, with arrow-key support. Drag a title bar to float a document into a
   freely resizable window, and dock it back.

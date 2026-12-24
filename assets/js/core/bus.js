@@ -37,5 +37,7 @@ export const EVENTS = {
   HTMLDOCS: 'htmldocs',    // an HTML document was added, edited, or removed
   COMPARES: 'compares',    // a comparison was added, edited, or removed
   WRITEDOCS: 'writedocs',  // a Write document was added, edited, or removed
+  SPEECH: 'speech',        // reading aloud started, moved on, paused or stopped
+  LISTEN: 'listen',        // read this element aloud
   REVEAL_FILE: 'reveal-file' // jump to a document's notes group
 };

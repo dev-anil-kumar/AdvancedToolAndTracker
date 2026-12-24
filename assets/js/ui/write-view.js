@@ -47,7 +47,7 @@
  *                                 'image') if that key already exists
  * ---------------------------------------------------------------------
  */
-import { on, EVENTS } from '../core/bus.js';
+import { emit, on, EVENTS } from '../core/bus.js';
 import { WRITE_FONTS, WRITE_HIGHLIGHTS, WRITE_SAVE_MS, WRITE_SLASH_ITEMS, WRITE_TEXT_COLORS } from '../core/config.js';
 import { $, $$, el, uid } from '../core/dom.js';
 import { formatWhen, plural } from '../core/format.js';
@@ -751,6 +751,11 @@ function wireBubble() {
   clear.type = 'button';
   clear.addEventListener('click', () => { cmds.clearFormat(); afterEdit(); hideBubble(); });
   bubbleEl.appendChild(clear);
+  const listen = el('button', 'btn tiny ghost', 'Listen');
+  listen.type = 'button';
+  listen.title = 'Read the selection aloud (⇧⌘U)';
+  listen.addEventListener('click', () => { emit(EVENTS.LISTEN); hideBubble(); });
+  bubbleEl.appendChild(listen);
 
   let selTimer;
   document.addEventListener('selectionchange', () => {
@@ -932,7 +937,7 @@ const WRITE_SHORTCUT_GROUPS = [
   ['Document', [
     ['⌘F', 'Find'], ['⌘H', 'Replace'], ['⌘S', 'Save now'], ['⌘O', 'Open a file'],
     ['⇧⌘S', 'Download'], ['⌘P', 'Print'], ['⌘Z / ⇧⌘Z', 'Undo, redo'],
-    ['⌘/', 'This list'], ['⇧⌘F', 'Focus mode']
+    ['⇧⌘U', 'Read aloud'], ['⌘/', 'This list'], ['⇧⌘F', 'Focus mode']
   ]]
 ];
 function wireShortcutsDialog() {

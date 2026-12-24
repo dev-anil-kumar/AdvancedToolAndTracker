@@ -52,7 +52,7 @@ const d = window.document;
 
 /* jsdom does not fetch <link> stylesheets here, and several assertions read
    computed styles, so inline the split CSS in the order index.html lists it. */
-const CSS_ORDER = ['tokens', 'base', 'markdown', 'workspace', 'views', 'canvas', 'json', 'compare', 'responsive'];
+const CSS_ORDER = ['tokens', 'base', 'markdown', 'workspace', 'views', 'canvas', 'json', 'compare', 'speech', 'responsive'];
 const style = d.createElement('style');
 style.textContent = (await Promise.all(
   CSS_ORDER.map(name => readFile(resolve(here, '../assets/css/' + name + '.css'), 'utf8'))
@@ -137,6 +137,21 @@ window.showDirectoryPicker = async () => {
     })})
   });
   return at('');
+};
+
+/* A voice that speaks when told to. `spoken` is every utterance handed over;
+   the test decides when each one starts, reaches a word and ends. */
+const spoken = [];
+const voice = (name, lang, localService = true) => ({ name, lang, localService, voiceURI: name, default: false });
+const voices = [voice('Zarvox', 'en-US'), voice('Fred', 'en-US'), voice('Samantha', 'en-US'),
+  voice('Google US English', 'en-US', false), voice('Lekha', 'hi_IN'), voice('Thomas', 'fr-FR')];
+window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+window.speechSynthesis = {
+  speaking: false, pending: false, paused: false, cancels: 0,
+  getVoices: () => voices,
+  addEventListener() {},
+  speak(u) { spoken.push(u); this.speaking = true; },
+  cancel() { this.speaking = false; this.cancels++; const u = spoken.at(-1); if (u) u.onerror({ error: 'interrupted' }); }
 };
 
 /* Expose the window's globals to the modules, which expect to run in a page. */
@@ -3043,6 +3058,201 @@ await wait(80);
 ok('the "New document" quick action creates and opens a fresh one',
   writeState.writedocs.length === homeNewCountBefore + 1 && shownViews() === 'view-write');
 ok('and it starts empty', (q('#writeSheet').textContent || '').trim() === '');
+
+section('reading aloud: text');
+const speechText = await import('../assets/js/features/speech/text.js');
+{
+  const box = d.createElement('div');
+  box.className = 'md';
+  box.innerHTML = '<h2><a class="anchor">#</a>Title</h2>\n<p>One <b style="display:inline">bold</b>\nword.<br>Next line.</p>' +
+    '<pre>let x = 1;</pre><table><tr><td>a</td><td>b</td></tr></table><button class="copy">Copy</button>';
+  d.body.appendChild(box);
+  const all = speechText.textOfRange(speechText.rangeOf(box), {});
+  ok('blocks, breaks and cells are kept apart, and controls are left out',
+    all.text === 'Title\nOne bold word.\nNext line.\nlet x = 1;\na, b', JSON.stringify(all.text));
+  ok('code can be left out', !/let x/.test(speechText.textOfRange(speechText.rangeOf(box), { skipCode: true }).text));
+  ok('but not when it is what was selected',
+    speechText.textOfRange(speechText.rangeOf(box.querySelector('pre')), { skipCode: true }).text === 'let x = 1;');
+  const chunks = speechText.chunkText(all.text, 200);
+  ok('every piece maps back to its own words on the page',
+    chunks.every(c => all.text.slice(c.start, c.end) === c.text) &&
+    String(speechText.rangeAt(all.segments, chunks[1].start, chunks[1].end)).replace(/\s/g, ' ') === 'One bold word.');
+  box.remove();
+  ok('text that has since gone from the page has no place', speechText.rangeAt(all.segments, 0, 5) === null);
+}
+{
+  const long = 'word '.repeat(300) + '. Dr. Smith left. 😀'.repeat(3) + '\n---\n' + 'x'.repeat(450);
+  const cut = speechText.chunkText(long, 200);
+  ok('no piece is longer than asked', cut.every(c => c.text.length <= 200), Math.max(...cut.map(c => c.text.length)));
+  ok('nothing that can be said is lost',
+    cut.map(c => c.text).join('').replace(/[^a-zA-Z]/g, '') === long.replace(/[^a-zA-Z]/g, ''));
+  ok('an abbreviation does not end a sentence',
+    speechText.chunkText('Dr. Smith left. Then he came back.', 200).length === 2);
+}
+ok('typed Markdown is spoken without its punctuation',
+  speechText.plainMarkdown('## Hi\n- **bold** and [a link](http://x.y)\n![pic](folio-img:1)\nsnake_case_name') ===
+  'Hi\nbold and a link\npic\nsnake_case_name');
+ok('scripts are told apart', speechText.guessLang('नमस्ते दुनिया') === 'hi' && speechText.guessLang('hello') === '' &&
+  speechText.guessLang('日本語のテキスト') === 'ja');
+
+section('reading aloud: playing');
+const speech = await import('../assets/js/features/speech/player.js');
+const { voiceFor: voiceForText } = await import('../assets/js/features/speech/voices.js');
+const starts = () => { const u = spoken.at(-1); u.onstart(); return u; };
+const ends = async () => { const u = spoken.at(-1); window.speechSynthesis.speaking = false; u.onend(); await wait(5); };
+const choose = (sel, value, type = 'input') => { q(sel).value = value; q(sel).dispatchEvent(new window.Event(type, { bubbles: true })); };
+
+ok('the joke voices are not chosen or offered', voiceForText('', '').name === 'Samantha');
+await paste('Aloud', '# Aloud\n\nFirst sentence. Second sentence.\n\nनमस्ते दुनिया।\n');
+const aloud = qa('.pane').find(p => p.querySelector('.pane-name').textContent === 'Aloud');
+spoken.length = 0;
+click(aloud.querySelector('.pane-listen'));
+ok('a pane reads its document, inside the click itself', spoken.length === 1 && spoken[0].text === 'Aloud', spoken[0] && spoken[0].text);
+ok('the bar appears', !q('#speech').hidden && q('#spText').textContent === 'Aloud');
+starts();
+ok('and offers to pause', q('#spPlay').getAttribute('aria-label') === 'Pause');
+await ends();
+ok('it goes on to the next sentence', spoken.at(-1).text === 'First sentence.');
+starts().onboundary({ name: 'word', charIndex: 6, charLength: 8 });
+ok('the word being said is known', String(speech.spokenRanges().word) === 'sentence' &&
+  String(speech.spokenRanges().sentence) === 'First sentence.');
+
+const stale = spoken.at(-1);
+click(q('#spPlay'));
+ok('pausing stops the voice', speech.state.status === 'paused' && !window.speechSynthesis.speaking);
+stale.onend();
+await wait(5);
+ok('a late event from it changes nothing', speech.state.status === 'paused' && speech.state.index === 1);
+click(q('#spPlay'));
+ok('and it resumes from the word it had reached', spoken.at(-1).text === 'sentence.', spoken.at(-1).text);
+starts();
+click(q('#spNext'));
+ok('skipping moves a sentence', spoken.at(-1).text === 'Second sentence.');
+click(q('#spPrev'));
+ok('in both directions', spoken.at(-1).text === 'First sentence.');
+starts();
+
+click(q('#spSettings'));
+const offered = qa('#spVoice option').map(o => o.textContent);
+ok('voices are listed, grouped, and online ones say so',
+  offered.includes('Google US English · online') && !offered.includes('Zarvox') && qa('#spVoice optgroup').length >= 3);
+choose('#spRate', '1.5');
+choose('#spPitch', '0.8');
+await wait(240);
+ok('a new speed and pitch take effect at once', spoken.at(-1).rate === 1.5 && spoken.at(-1).pitch === 0.8);
+choose('#spVoice', 'system:Google US English|en-US', 'change');
+await wait(240);
+ok('so does a new voice, and an online one says where the text goes',
+  spoken.at(-1).voice.name === 'Google US English' && /sent to its provider/.test(q('#spVoiceNote').textContent));
+starts(); await ends(); starts(); await ends();
+ok('text in another script gets a voice that can read it', spoken.at(-1).voice.name === 'Lekha', spoken.at(-1).text);
+starts(); await ends();
+ok('it stops at the end', speech.state.status === 'idle' && !q('#speech').hidden);
+const savedSpeech = (await (await import('../assets/js/core/db.js')).dbAll('prefs')).find(r => r.id === 'speech');
+ok('the settings are saved', savedSpeech && savedSpeech.rate === 1.5 && /Google/.test(savedSpeech.voice));
+click(q('#spReset'));
+
+click(aloud.querySelector('.pane-listen'));
+spoken.at(-1).onerror({ error: 'network' });
+await wait(5);
+ok('a voice that fails says why', speech.state.status === 'idle' && /connection/.test(q('#toast').textContent), q('#toast').textContent);
+click(q('#spClose'));
+ok('closing puts the bar away', q('#speech').hidden && !d.body.classList.contains('speech-open'));
+
+section('reading aloud: natural voices');
+{
+  /* The model itself is a large download; what is checked is how it is driven. */
+  const posted = [], sources = [];
+  let live = null;
+  class FakeWorker {
+    constructor() { live = this; }
+    postMessage(m) { posted.push(m); }
+    terminate() { this.ended = true; }
+  }
+  const globals = { Worker: globalThis.Worker };
+  globalThis.Worker = FakeWorker;
+  window.AudioContext = class {
+    constructor() { this.state = 'running'; }
+    createGain() { return { gain: {}, connect() {} }; }
+    createBuffer() { return { copyToChannel() {} }; }
+    createBufferSource() { const s = { connect() {}, start() {}, stop() { s.stopped = true; } }; sources.push(s); return s; }
+    suspend() { return Promise.resolve(); }
+    resume() { return Promise.resolve(); }
+  };
+  const answer = async (m) => { live.onmessage({ data: { type: 'audio', id: m.id, audio: new Float32Array(4), rate: 24000 } }); await wait(5); };
+  const say = (text) => posted.filter(m => m.type === 'say' && m.text === text).at(-1);
+
+  speech.setSpeech({ voice: 'kokoro:af_heart', device: 'wasm' });
+  speech.read({ text: 'One one. Two two. Three three. Four four. Five five. Six six. Seven seven.', segments: [] });
+  ok('the first sentence is asked for, and a couple after it', posted.filter(m => m.type === 'say').length === 3 && say('One one.').voice === 'af_heart');
+  live.onmessage({ data: { type: 'progress', loaded: 5, total: 10 } });
+  ok('the download is reported', speech.state.progress && speech.state.progress.loaded === 5);
+  speech.pause();
+  ok('and not left on screen by a pause', speech.state.status === 'paused' && !speech.state.progress);
+  speech.resume();
+  live.onmessage({ data: { type: 'ready' } });
+  await answer(say('One one.'));
+  ok('it begins with the first sentence, not the second', speech.state.status === 'playing' && speech.state.index === 0);
+
+  live.onmessage({ data: { type: 'error', id: say('Two two.').id, message: 'out of memory' } });
+  await wait(5);
+  ok('a later sentence failing does not cut this one off', speech.state.status === 'playing' && !sources.at(-1).stopped && !live.ended);
+  const before = posted.length;
+  sources.at(-1).onended();
+  await wait(5);
+  ok('and it is tried again', posted.slice(before).some(m => m.text === 'Two two.'));
+
+  speech.skip(1); speech.skip(1); speech.skip(1);
+  const kept = posted.filter(m => m.type === 'keep').at(-1);
+  ok('skipped sentences are not waited for', kept && kept.ids.includes(say('Five five.').id) && !kept.ids.includes(say('Two two.').id));
+  live.onmessage({ data: { type: 'error', id: say('Five five.').id, message: 'broken' } });
+  await wait(5);
+  ok('one that is needed and fails says so', speech.state.status === 'idle' && /natural voice/.test(q('#toast').textContent), q('#toast').textContent);
+  speech.setSpeech({ voice: '' });
+  globalThis.Worker = globals.Worker;
+  delete window.AudioContext;
+}
+{
+  const was = voices.length;
+  voices.push(voice('Milena', 'ru-RU'), voice('Lesya', 'uk-UA'));
+  ok('a chosen voice keeps text in a script it shares',
+    voiceForText('system:Lesya|uk-UA', 'ru').name === 'Lesya' && voiceForText('system:Samantha|en-US', 'ru').name === 'Milena');
+  voices.length = was;
+}
+
+section('reading aloud: other places');
+click(q('#tab-notes'));
+await wait(40);
+spoken.length = 0;
+const anyNote = q('.note');
+click([...anyNote.querySelectorAll('.note-acts button')].find(b => b.textContent === 'Listen'));
+ok('a note reads itself, without its buttons', spoken.length === 1 && !/Delete|Expand|Listen/.test(speech.state.sentence), spoken[0] && spoken[0].text);
+click(q('#spClose'));
+const quote = q('.note-quote') || q('.note-body');
+window.getSelection().selectAllChildren(quote);
+d.dispatchEvent(new window.Event('selectionchange'));
+await wait(150);
+ok('a selection outside the reading view is offered too', !q('#speakPop').hidden && q('#selpop').hidden);
+window.getSelection().removeAllRanges();
+d.dispatchEvent(new window.Event('selectionchange'));
+await wait(150);
+ok('and the offer goes with it', q('#speakPop').hidden);
+
+click(q('#newNote'));
+await wait(50);
+q('#noteBody').value = 'Skip this. **Read** this.';
+q('#noteBody').focus();
+q('#noteBody').setSelectionRange(11, 25);
+q('#noteBody').dispatchEvent(new window.Event('select', { bubbles: true }));
+await wait(150);
+ok('selecting in the note editor works from inside the dialog', !q('#speakPop').hidden && !!q('#speakPop').closest('#noteDlg'));
+click(q('#speakPopBtn'));
+ok('and only the selection is read', spoken.at(-1).text === 'Read this.', spoken.at(-1).text);
+click(q('#spClose'));
+q('#noteBody').value = '';
+q('#noteDlg').close();
+d.querySelector('#noteDlg').dispatchEvent(new window.Event('close'));
+ok('the controls come back out when it closes', !q('#speech').closest('dialog') && !q('#speakPop').closest('dialog'));
 
 section('home: clearing saved data');
 const { dbAll } = await import('../assets/js/core/db.js');

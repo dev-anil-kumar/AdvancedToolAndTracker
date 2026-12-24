@@ -31,6 +31,7 @@ import { sniff } from './features/convert/index.js';
 import { addWorkspace, selectWorkspace } from './features/workspaces.js';
 import { closeAllPanes } from './features/panes.js';
 import { isZen, setZen } from './features/focus.js';
+import { loadSpeech } from './features/speech/player.js';
 
 import { initShell } from './ui/shell.js';
 import { renderHome, toggleShowAll } from './ui/home.js';
@@ -42,6 +43,7 @@ import { openJsonFiles, renderJsonDocs } from './ui/json-view.js';
 import { openHtmlFiles, renderHtmlDocs } from './ui/html-view.js';
 import { acceptCompareDrop, renderCompares } from './ui/compare-view.js';
 import { renderWriteDocs } from './ui/write-view.js';
+import './ui/speech-view.js';
 import { openFilesAsWriteDocs } from './features/write/io.js';
 
 /* ================= Wiring ================= */
@@ -124,6 +126,7 @@ addEventListener('drop', e => {
   }
 
   await loadPrefs();
+  await loadSpeech();
   applyHighlight();
 
   addWorkspace('Tab 1', { quiet: true });

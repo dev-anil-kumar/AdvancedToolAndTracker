@@ -154,6 +154,46 @@ export const HTML_MODES = [
   { key: 'edit',    label: 'Edit',    hint: 'Change the HTML source' }
 ];
 
+/* ---------- Reading aloud ----------
+   Two kinds of voice. The browser's own are instant and speak whatever
+   languages the system has. The natural ones are Kokoro, an open neural model
+   that runs in this browser: better to listen to, English only, and a large
+   download — so nothing below is fetched until someone picks one. */
+export const KOKORO_LIB = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
+export const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+
+/** Where the model runs. Only these two pairings of device and precision are
+    dependable; the others are known to produce noise. */
+export const KOKORO_DEVICES = [
+  { key: 'webgpu', dtype: 'fp32', size: '325 MB', label: 'Graphics card — fast' },
+  { key: 'wasm',   dtype: 'q8',   size: '92 MB',  label: 'Processor — smaller, slower' }
+];
+
+/** The voices, best first within each accent, as graded by the model's authors. */
+export const KOKORO_VOICES = [
+  ['en-US', 'American', 'af_heart Heart|af_bella Bella|af_nicole Nicole|af_aoede Aoede|af_kore Kore|af_sarah Sarah|' +
+    'am_fenrir Fenrir|am_michael Michael|am_puck Puck|af_alloy Alloy|af_nova Nova|af_sky Sky|af_jessica Jessica|' +
+    'af_river River|am_echo Echo|am_eric Eric|am_liam Liam|am_onyx Onyx|am_santa Santa|am_adam Adam'],
+  ['en-GB', 'British', 'bf_emma Emma|bf_isabella Isabella|bm_fable Fable|bm_george George|bm_lewis Lewis|' +
+    'bf_alice Alice|bf_lily Lily|bm_daniel Daniel']
+].flatMap(([lang, accent, list]) => list.split('|').map(v => {
+  const [id, name] = v.split(' ');
+  return { id, name, lang, accent, gender: id[1] === 'f' ? 'female' : 'male' };
+}));
+
+export const SPEECH_CHUNK = 200;      // characters spoken at a time; remote voices are cut off at ~15 s
+export const SPEECH_AHEAD = 2;        // sentences a natural voice prepares in advance
+export const SPEECH_START_MS = 10000; // silence for this long after asking means it failed
+export const SPEECH_IDLE_MS = 180000; // unused for this long, the model's memory is given back
+export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.1 };
+export const KOKORO_RATE_MAX = 2;     // the model does not get faster than this
+export const SPEECH_DEFAULTS = {
+  voice: '',                          // '' picks the best one for the language
+  rate: 1, pitch: 1, volume: 1,
+  highlight: true, skipCode: true,
+  device: '', agreed: false           // natural voices: where they run, and that the download is wanted
+};
+
 /* ---------- The graph ---------- */
 export const GRAPH_NODE_W = 264;      // scene units; the label is fitted to this
 export const GRAPH_NODE_H = 27;

@@ -65,6 +65,11 @@ function createPane(rec, wsId) {
   notesBtn.type = 'button';
   notesBtn.addEventListener('click', () => emit(EVENTS.REVEAL_FILE, rec.id));
 
+  const listenBtn = el('button', 'btn tiny ghost pane-listen', 'Listen');
+  listenBtn.type = 'button';
+  listenBtn.title = 'Read this document aloud';
+  listenBtn.addEventListener('click', () => emit(EVENTS.LISTEN, article));
+
   const floatBtn = el('button', 'btn tiny ghost pane-float', 'Float');
   floatBtn.type = 'button';
   floatBtn.addEventListener('click', () => { pane.floating ? dockPane(pane) : floatPane(pane); });
@@ -75,7 +80,7 @@ function createPane(rec, wsId) {
   closeBtn.title = 'Close';
   closeBtn.addEventListener('click', () => closePane(key));
 
-  head.append(title, notesBtn, floatBtn, closeBtn);
+  head.append(title, notesBtn, listenBtn, floatBtn, closeBtn);
   head.addEventListener('pointerdown', e => headDrag(e, pane));
 
   const body = el('div', 'pane-body');

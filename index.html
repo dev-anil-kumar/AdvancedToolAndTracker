@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="./assets/css/write-media.css">
 <link rel="stylesheet" href="./assets/css/write-pages.css">
 <link rel="stylesheet" href="./assets/css/write-io.css">
+<link rel="stylesheet" href="./assets/css/speech.css">
 <link rel="stylesheet" href="./assets/css/responsive.css">
 
 </head>
@@ -49,6 +50,9 @@
 
   <div class="spacer"></div>
 
+  <button class="btn icon ghost" id="speakBtn" type="button" aria-pressed="false" title="Read the selection, or this document, aloud (⇧⌘U)" aria-label="Read aloud">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a7.8 7.8 0 0 1 0 11"/></svg>
+  </button>
   <button class="btn icon ghost" id="themeBtn" type="button" title="Switch theme" aria-label="Switch to dark theme">
     <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"></svg>
   </button>
@@ -180,6 +184,13 @@
           </div>
           <div class="ctl swatches" id="hlSwatches" role="radiogroup" aria-label="Note highlight colour"></div>
         </div>
+        <div class="setting">
+          <div>
+            <div class="label">Reading aloud</div>
+            <div class="desc">Select text anywhere and choose <em>Listen</em>. Pick from the voices on this device, or download natural ones that run in this browser.</div>
+          </div>
+          <div class="ctl"><button class="btn" id="homeSpeech" type="button">Voice &amp; speed</button></div>
+        </div>
       </section>
 
       <section class="sec" id="secExport" hidden>
@@ -247,7 +258,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>
         Focus
       </button>
-      <span class="hint">Select text to save a note — or press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></span>
+      <span class="hint">Select text to save a note <kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd> or hear it <kbd>⌘</kbd><kbd>⇧</kbd><kbd>U</kbd></span>
     </div>
 
     <div class="wsbar" id="wsbar">
@@ -714,8 +725,67 @@
 
 <div class="selpop" id="selpop" hidden role="group" aria-label="Selection actions">
   <button class="btn tiny primary" id="selNote" type="button">Save as note</button>
+  <button class="btn tiny ghost" id="selSpeak" type="button">Listen</button>
   <button class="btn tiny ghost" id="selCopy" type="button">Copy</button>
 </div>
+
+<!-- The same offer for text that is not in a reading pane: notes, sources, editors. -->
+<div class="selpop" id="speakPop" hidden role="group" aria-label="Selection actions">
+  <button class="btn tiny primary" id="speakPopBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a7.8 7.8 0 0 1 0 11"/></svg>
+    Listen
+  </button>
+</div>
+
+<section class="speech" id="speech" hidden aria-label="Reading aloud">
+  <div class="speech-panel" id="speechPanel" hidden>
+    <div class="speech-row">
+      <label for="spVoice">Voice</label>
+      <select class="speech-pick" id="spVoice"></select>
+      <button class="btn tiny" id="spTry" type="button">Try it</button>
+    </div>
+    <p class="speech-note" id="spVoiceNote" hidden></p>
+    <div class="speech-row" id="spDeviceRow" hidden>
+      <label for="spDevice">Runs on</label>
+      <select class="speech-pick" id="spDevice"></select>
+      <button class="btn tiny ghost" id="spRemove" type="button" title="Delete the downloaded voices from this browser">Delete download</button>
+    </div>
+    <div class="speech-row">
+      <label for="spRate">Speed</label>
+      <input type="range" id="spRate"><output id="spRateOut" for="spRate"></output>
+    </div>
+    <div class="speech-row">
+      <label for="spPitch">Pitch</label>
+      <input type="range" id="spPitch" min="0" max="2" step="0.1"><output id="spPitchOut" for="spPitch"></output>
+    </div>
+    <div class="speech-row">
+      <label for="spVolume">Volume</label>
+      <input type="range" id="spVolume" min="0" max="1" step="0.05"><output id="spVolumeOut" for="spVolume"></output>
+    </div>
+    <div class="speech-checks">
+      <label><input type="checkbox" id="spHighlight"> Highlight the words</label>
+      <label><input type="checkbox" id="spSkipCode"> Skip code blocks</label>
+      <button class="link" id="spReset" type="button">Reset</button>
+    </div>
+  </div>
+  <div class="speech-bar">
+    <button class="btn icon ghost" id="spPrev" type="button" title="Previous sentence" aria-label="Previous sentence">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zM19 6v12l-9-6z"/></svg>
+    </button>
+    <button class="btn icon primary" id="spPlay" type="button" aria-label="Play">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="spPlayIcon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="btn icon ghost" id="spNext" type="button" title="Next sentence" aria-label="Next sentence">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6h2v12h-2zM5 6v12l9-6z"/></svg>
+    </button>
+    <div class="speech-now">
+      <div class="speech-text" id="spText"></div>
+      <div class="speech-sub" id="spSub"></div>
+    </div>
+    <button class="btn tiny ghost" id="spSettings" type="button" aria-expanded="false" aria-controls="speechPanel" title="Voice, speed, pitch and volume">Voice</button>
+    <button class="btn tiny ghost" id="spClose" type="button" title="Stop reading" aria-label="Stop reading and close">✕</button>
+  </div>
+</section>
 
 <button class="zen-exit" id="zenExit" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5V9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>
