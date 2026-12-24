@@ -262,15 +262,23 @@
     </div>
 
     <div class="wsbar" id="wsbar">
-      <div class="ws-tabs" role="tablist" aria-label="Reading tabs" id="wsTabs"></div>
+      <div class="ws-tabs" role="tablist" aria-label="Reading tabs" id="wsTabs" aria-multiselectable="true"></div>
       <button class="btn tiny ghost" id="wsAdd" type="button" title="Open a new reading tab">+ New tab</button>
+      <button class="btn tiny ghost" id="wsSplit" type="button">Split</button>
+      <button class="btn tiny ghost" id="wsFloat" type="button">Float</button>
     </div>
 
     <div class="ws-stack" id="wsStack"></div>
+    <div class="read-empty" id="allFloating" hidden>
+      <div class="box">
+        <h2>Every tab is floating</h2>
+        <p>Press Dock on one to bring it back here, or add a new tab.</p>
+      </div>
+    </div>
     <div class="read-empty" id="readEmpty">
       <div class="box">
         <h2>Nothing open in this tab</h2>
-        <p>Open a file — Markdown, PDF, or a spreadsheet — paste some Markdown, or pick something from Home. Open several and they sit side by side: drag a divider to resize, or drag a title bar to float one free. Add another reading tab to keep separate sets of documents.</p>
+        <p>Open a file — Markdown, PDF, or a spreadsheet — paste some Markdown, or pick something from Home. Open several and they sit side by side: drag a divider to resize, or drag a title bar to float one free. Add another reading tab to keep separate sets of documents, then split or float the tabs to see several at once.</p>
         <button class="btn primary" id="emptyOpen" type="button">Open file</button>
       </div>
     </div>

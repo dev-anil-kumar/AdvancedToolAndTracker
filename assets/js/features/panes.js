@@ -11,7 +11,6 @@
  */
 import { emit, EVENTS } from '../core/bus.js';
 import {
-  DRAG_THRESHOLD, FLOAT_MIN_H, FLOAT_MIN_W,
   PER_ROW_DEFAULT, PER_ROW_MAX, PER_ROW_MIN
 } from '../core/config.js';
 import { dbPut, persist } from '../core/db.js';
@@ -25,6 +24,7 @@ import { route } from '../core/router.js';
 import { toast } from '../core/toast.js';
 import { renderMarkdown } from '../md/renderer.js';
 import { makeGutter, makeRowGutter } from './pane-resize.js';
+import { applyGeom, clearGeom, dragWindow, fitGeom } from './window-drag.js';
 import { selectWorkspace, updateWorkspaceState, wsEl } from './workspaces.js';
 
 /* Open a document in the active reading tab (or focus it if already there). */
@@ -147,6 +147,8 @@ export function closeAllPanes() {
 }
 
 export function focusPane(pane) {
+  /* Several tabs can be on screen; the one being used is the active one. */
+  if (pane.wsId !== activeWs) selectWorkspace(pane.wsId);
   panes.forEach(p => p.el.classList.toggle('focused', p === pane));
 }
 
@@ -212,24 +214,10 @@ export function bringToFront(pane) {
   pane.el.style.zIndex = String(++zTop);
 }
 
-function applyGeom(pane) {
-  const g = pane.geom;
-  pane.el.style.left = Math.round(g.x) + 'px';
-  pane.el.style.top = Math.round(g.y) + 'px';
-  pane.el.style.width = Math.round(g.w) + 'px';
-  pane.el.style.height = Math.round(g.h) + 'px';
-}
-
 export function floatPane(pane, geom) {
   if (pane.floating) return;
   const r = pane.el.getBoundingClientRect();
-  const w = clamp(geom ? geom.w : (r.width || 620), FLOAT_MIN_W, Math.max(FLOAT_MIN_W + 20, innerWidth - 24));
-  const h = clamp(geom ? geom.h : (r.height || 520), FLOAT_MIN_H, Math.max(FLOAT_MIN_H + 20, innerHeight - 80));
-  pane.geom = {
-    x: clamp(geom ? geom.x : (r.left || 40), 8, Math.max(8, innerWidth - w - 8)),
-    y: clamp(geom ? geom.y : (r.top || 90), 8, Math.max(8, innerHeight - 60)),
-    w: w, h: h
-  };
+  pane.geom = fitGeom(geom || { x: r.left || 40, y: r.top || 90, w: r.width || 620, h: r.height || 520 });
   pane.floating = true;
   document.body.appendChild(pane.el);
   pane.el.classList.add('floating');
@@ -243,7 +231,7 @@ export function dockPane(pane) {
   if (!pane.floating) return;
   pane.floating = false;
   pane.el.classList.remove('floating');
-  ['left', 'top', 'width', 'height', 'zIndex'].forEach(k => { pane.el.style[k] = ''; });
+  clearGeom(pane);
   pane.el.hidden = false;
   syncFloatBtn(pane);
   layoutPanes(pane.wsId);
@@ -259,45 +247,5 @@ export function syncFloatBtn(pane) {
 
 /* Drag the title bar: a docked pane floats once you pull it, a floating one moves. */
 export function headDrag(e, pane) {
-  if (e.button != null && e.button !== 0) return;
-  if (e.target.closest && e.target.closest('button')) return;
-
-  const head = e.currentTarget;
-  const rect = pane.el.getBoundingClientRect();
-  const startX = e.clientX, startY = e.clientY;
-  const offX = startX - rect.left, offY = startY - rect.top;
-  let moving = pane.floating;
-
-  if (pane.floating) {
-    pane.geom = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
-    bringToFront(pane);
-  }
-  try { head.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
-
-  const move = (ev) => {
-    const dx = ev.clientX - startX, dy = ev.clientY - startY;
-    if (!moving) {
-      if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-      moving = true;
-      floatPane(pane, { x: rect.left, y: rect.top, w: rect.width, h: rect.height });
-      pane.el.classList.add('dragging');
-    }
-    const g = pane.geom;
-    g.x = clamp(ev.clientX - offX, 20 - g.w, innerWidth - 60);
-    g.y = clamp(ev.clientY - offY, 0, innerHeight - 40);
-    applyGeom(pane);
-  };
-  const done = () => {
-    pane.el.classList.remove('dragging');
-    if (pane.floating) {
-      const r = pane.el.getBoundingClientRect();
-      pane.geom = { x: r.left, y: r.top, w: r.width, h: r.height };
-    }
-    head.removeEventListener('pointermove', move);
-    head.removeEventListener('pointerup', done);
-    head.removeEventListener('pointercancel', done);
-  };
-  head.addEventListener('pointermove', move);
-  head.addEventListener('pointerup', done);
-  head.addEventListener('pointercancel', done);
+  dragWindow(e, pane, { float: (geom) => floatPane(pane, geom) });
 }

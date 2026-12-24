@@ -73,7 +73,7 @@ assets/
     core/                   dom · bus · config · db · state · router · format · toast
     md/renderer.js          marked → DOMPurify → highlight.js → enhancements
     features/               theme · highlight · library · workspaces · panes ·
-                            pane-resize · notes · note-images · exporter ·
+                            pane-resize · window-drag · notes · note-images · exporter ·
                             focus · drawings · jsondocs · compares · session
     features/convert/       loader · pdf · sheet — other formats, into Markdown
     features/speech/        text · voices · system · kokoro · kokoro-worker · player
@@ -228,7 +228,12 @@ distinction a reader of unfamiliar data needs.
     file on your disk is still the original. Exporting one writes the Markdown, named
     after the file rather than after the format (`report.pdf` → `report.md`).
 - **Reading tabs** — independent sets of open documents; the same document can be open
-  in more than one tab.
+  in more than one tab. ⌘/Ctrl-click (or Shift-click) tabs to select several, then:
+  - **Split** — shows the selected tabs side by side, with a divider to drag between them.
+    With nothing selected, the current tab is paired with its neighbour.
+  - **Float** — turns each one into a window you can move by its title bar and resize from
+    its corner; *Dock* puts it back. In a split, dragging a tab's title bar floats it too.
+  - The arrangement is kept in the address, so a reload comes back to it.
 - **Reading aloud** — select text anywhere and choose *Listen*, or press
   <kbd>⌘</kbd><kbd>⇧</kbd><kbd>U</kbd>: reading panes, notes, the Write sheet, the note
   editor, JSON, the HTML preview and source, comparisons, and a canvas text block while you

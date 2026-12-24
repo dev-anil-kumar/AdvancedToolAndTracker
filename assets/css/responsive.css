@@ -10,6 +10,8 @@
     flex-direction:column;overflow-x:hidden;overflow-y:auto;
     padding:12px clamp(10px,3vw,16px) 20px;gap:12px;
   }
+  .ws-stack{flex-direction:column;overflow:hidden auto}
+  .ws-frame:not(.solo):not(.floating){flex:none !important;height:70vh}
   .pane-row{flex-direction:column;flex:none;gap:12px}
   .pane:not(.floating){flex:none !important;width:100% !important;height:62vh;min-height:230px;resize:vertical}
   .gutter,.rgutter{display:none}

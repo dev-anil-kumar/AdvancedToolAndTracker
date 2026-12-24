@@ -284,6 +284,61 @@ click(qa('.ws-close')[1]);
 await wait(100);
 ok('closing a tab disposes its panes', qa('.ws-tab').length === 1 && qa('.pane').length === 0);
 
+section('split and float reading tabs');
+{
+  const tabs = () => qa('.ws-tab [role=tab]');
+  const cmd = (elm) => elm.dispatchEvent(new window.MouseEvent('click', { bubbles: true, metaKey: true }));
+  const shown = () => qa('.ws-frame:not([hidden]):not(.floating) .ws-name').map(n => n.textContent).join('|');
+  const afloat = () => qa('.ws-frame.floating:not([hidden])');
+  const hash = () => new URLSearchParams(window.location.hash.split('?')[1] || '');
+
+  click(q('#wsSplit'));
+  ok('splitting a lone tab makes a second beside it', tabs().length === 2 && shown() === 'Tab 1|Tab 2', shown());
+  click(q('#wsAdd'));
+  ok('a tab outside the split shows alone', shown() === 'Tab 3' && qa('#wsStack > .gutter').length === 0, shown());
+  click(tabs()[1]);
+  ok('selecting a split tab brings the group back', shown() === 'Tab 1|Tab 2' && qa('#wsStack > .gutter').length === 1);
+  click(q('#wsSplit'));
+  ok('unsplit shows one again', shown() === 'Tab 2' && q('#wsSplit').textContent === 'Split', shown());
+
+  click(tabs()[0]);
+  cmd(tabs()[2]);
+  ok('⌘-click selects several', qa('.ws-tab.picked').length === 2 && q('#wsSplit').textContent === 'Split 2 tabs');
+  click(q('#wsSplit'));
+  ok('the selected ones split, not the one between', shown() === 'Tab 1|Tab 3', shown());
+
+  const frames = qa('.ws-frame');
+  const real = frames.map(f => f.getBoundingClientRect);
+  frames.forEach(f => { f.getBoundingClientRect = () => ({ width: 500, height: 400, left: 0, top: 0 }); });
+  q('#wsStack > .gutter').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  frames.forEach((f, i) => { f.getBoundingClientRect = real[i]; });
+  ok('the divider resizes its visible neighbours', Number(frames[0].style.flexGrow) > 1 &&
+    Number(frames[2].style.flexGrow) < 1 && frames[1].style.flexGrow === '1');
+
+  frames[2].dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+  ok('clicking in a split makes that tab active', tabs()[2].closest('.ws-tab').classList.contains('current'));
+  await paste('In three', '# In three');
+  ok('and documents open there', frames[2].querySelectorAll('.pane').length === 1);
+
+  click(tabs()[1]);
+  cmd(tabs()[2]);
+  click(q('#wsFloat'));
+  ok('several tabs float at once', afloat().length === 2 && shown() === 'Tab 1', afloat().length + ' / ' + shown());
+  ok('stepped, so neither hides the other', afloat()[0].style.left !== afloat()[1].style.left);
+  click(tabs()[0]);
+  ok('they stay up when another tab is selected', afloat().length === 2);
+  await wait(20);
+  ok('the address remembers them', /^2\.[\d.]+-3\.[\d.]+$/.test(hash().get('float')), hash().get('float'));
+
+  click(frames[0].querySelector('.ws-float'));
+  ok('with every tab floating the page says so', !q('#allFloating').hidden && q('#readEmpty').hidden);
+  tabs().forEach((_, i) => click(frames[i].querySelector('.ws-float')));
+  ok('docking brings them back', afloat().length === 0 && q('#allFloating').hidden && frames[0].style.left === '');
+  click(qa('.ws-close')[2]);
+  click(qa('.ws-close')[1]);
+  ok('back to one empty tab', tabs().length === 1 && qa('.pane').length === 0 && !q('#readEmpty').hidden);
+}
+
 section('layout: documents per row');
 for (const n of ['A', 'B', 'C', 'D', 'E']) await paste('Doc ' + n, '# Doc ' + n + '\n\nBody.\n');
 ok('five panes', qa('.pane').length === 5);
@@ -3304,6 +3359,14 @@ section('reloading comes back to what was open');
   window.location.hash = '#no-such-heading';
   await wait(40);
   ok('a dead link in a document does not lose the place', window.location.hash === address);
+
+  window.history.replaceState(null, '', '#read?split=1-2&float=3.90.120.600.480');
+  restoreSession();
+  ok('a split and a floating tab come back', store.workspaces.map(w => (w.split ? 's' : w.floating ? 'f' : '-')).join('') === 'ssf' &&
+    store.workspaces[2].geom.x === 90 && store.workspaces[2].geom.w === 600);
+  await wait(20);
+  ok('and are written the same way', params().get('split') === '1-2' && params().get('float') === '3.90.120.600.480', window.location.hash);
+  closeAll();
 
   window.history.replaceState(null, '', '#read?1=gone.md');
   restoreSession();

@@ -3,6 +3,8 @@
  *
  *   #read?1=report.pdf&2=notes.md        two documents side by side
  *   #read?1.1=a.md&2.1=b.md&tab=2        two reading tabs, the second in front
+ *   #read?1.1=a.md&2.1=b.md&split=1-2     the two tabs side by side
+ *   ...&float=2.90.120.600.480           the second floating, at x.y.w.h
  *   #json?json=data.json&1=report.pdf    each section remembers its own
  *
  * It sits after the #, not in a ?query before it: a query is sent to the web
@@ -18,7 +20,7 @@ import {
 } from '../core/state.js';
 import { toast } from '../core/toast.js';
 import { restorePane } from './panes.js';
-import { addWorkspace, selectWorkspace } from './workspaces.js';
+import { addWorkspace, floatTabs, selectWorkspace, splitTabs } from './workspaces.js';
 
 const SECTIONS = {
   json: () => jsondocs,
@@ -63,6 +65,12 @@ function sync() {
       .forEach((rec, i) => params.set((tabs ? (t + 1) + '.' : '') + (i + 1), token(files, rec)));
   });
   if (tabs) params.set('tab', String(workspaces.findIndex(w => w.id === activeWs) + 1));
+  const numbered = workspaces.map((w, i) => ({ w, n: i + 1 }));
+  const split = numbered.filter(t => t.w.split).map(t => t.n);
+  if (split.length) params.set('split', split.join('-'));
+  const floats = numbered.filter(t => t.w.floating).map(({ w, n }) =>
+    [n, w.geom.x, w.geom.y, w.geom.w, w.geom.h].map(v => Math.max(0, Math.round(v))).join('.'));
+  if (floats.length) params.set('float', floats.join('-'));
   Object.keys(SECTIONS).forEach(key => {
     const rec = lastOpen(key);
     if (rec) params.set(key, token(SECTIONS[key](), rec));
@@ -91,7 +99,11 @@ export function restoreSession() {
     .filter(d => d.tab >= 1 && d.tab <= MAX_TABS)
     .sort((a, b) => a.tab - b.tab || a.pos - b.pos);
   const front = Math.min(MAX_TABS, Number(params.get('tab')) || 1);
-  const count = Math.max(front, ...docs.map(d => d.tab));
+  const isTab = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_TABS;
+  const split = [...new Set((params.get('split') || '').split('-').map(Number).filter(isTab))];
+  const floats = (params.get('float') || '').split('-').map(f => f.split('.').map(Number))
+    .filter(f => f.length === 5 && isTab(f[0]) && f.every(Number.isFinite));
+  const count = Math.max(front, ...docs.map(d => d.tab), ...split, ...floats.map(f => f[0]));
   while (workspaces.length < count) addWorkspace(null, { quiet: true });
 
   docs.forEach(d => {
@@ -99,6 +111,8 @@ export function restoreSession() {
     if (rec) restorePane(rec, workspaces[d.tab - 1].id);
     else missing.push(d.name);
   });
+  if (split.length > 1) splitTabs(split.map(n => workspaces[n - 1].id));
+  floats.forEach(([n, x, y, w, h]) => floatTabs([workspaces[n - 1].id], { x, y, w, h }));
   selectWorkspace((workspaces[front - 1] || workspaces[0]).id);
 
   /* The other sections open theirs when they are next shown. */

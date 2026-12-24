@@ -1,6 +1,6 @@
 /**
  * The draggable dividers. Column gutters resize neighbouring panes within a
- * row; row gutters resize the rows themselves. Both are real ARIA separators,
+ * row, or neighbouring reading tabs in a split; row gutters resize the rows themselves. Both are real ARIA separators,
  * so they work from the keyboard as well as from the pointer.
  *
  * Sizes are proportional (flex-grow), never absolute, so a grid keeps its
@@ -9,7 +9,6 @@
 import { MIN_PANE, MIN_ROW, RESIZE_STEP, RESIZE_STEP_BIG } from '../core/config.js';
 import { $$, clamp, el, prefers } from '../core/dom.js';
 import { panes } from '../core/state.js';
-import { workspace } from './workspaces.js';
 
 export function makeGutter() {
   const g = el('button', 'gutter');
@@ -23,10 +22,21 @@ export function makeGutter() {
   return g;
 }
 
+/* What a column gutter sits between. In a split, tabs that are hidden or
+   floating keep their place in the DOM, so step over those. */
+function sides(g) {
+  const seek = (from, dir) => {
+    let n = from[dir];
+    while (n && (n.hidden || n.classList.contains('floating'))) n = n[dir];
+    return n;
+  };
+  return [seek(g, 'previousElementSibling'), seek(g, 'nextElementSibling')];
+}
+
 export function grow(node) { return parseFloat(node.style.flexGrow) || 1; }
 
 function resizeBy(g, deltaPx) {
-  const a = g.previousElementSibling, b = g.nextElementSibling;
+  const [a, b] = sides(g);
   if (!a || !b) return;
   const wa = a.getBoundingClientRect().width, wb = b.getBoundingClientRect().width;
   const total = wa + wb, growTotal = grow(a) + grow(b);
@@ -39,7 +49,7 @@ function resizeBy(g, deltaPx) {
 function startResize(e) {
   if (prefers('(max-width: 820px)')) return;      // panes stack; they resize by height instead
   const g = e.currentTarget;
-  const a = g.previousElementSibling, b = g.nextElementSibling;
+  const [a, b] = sides(g);
   if (!a || !b) return;
   e.preventDefault();
 
@@ -131,7 +141,7 @@ function keyRowResize(e) {
   if (e.key === 'ArrowDown') { e.preventDefault(); rowResizeBy(e.currentTarget, step); }
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
-    $$('.pane-row', workspace()).forEach(r => { r.style.flexGrow = '1'; });
+    $$('.pane-row', e.currentTarget.parentElement).forEach(r => { r.style.flexGrow = '1'; });
   }
 }
 
@@ -141,6 +151,7 @@ function keyResize(e) {
   if (e.key === 'ArrowRight') { e.preventDefault(); resizeBy(e.currentTarget, step); }
   if (e.key === 'Enter' || e.key === ' ') {                        // even out
     e.preventDefault();
-    panes.forEach(p => { p.el.style.flexGrow = '1'; });
+    const tabs = [...e.currentTarget.parentElement.children].filter(n => n.classList.contains('ws-frame'));
+    (tabs.length ? tabs : panes.map(p => p.el)).forEach(n => { n.style.flexGrow = '1'; });
   }
 }

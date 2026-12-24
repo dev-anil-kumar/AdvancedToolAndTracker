@@ -11,7 +11,7 @@ import { dbAll, dbPut, persist } from './db.js';
 import { HIGHLIGHTS, PER_ROW_DEFAULT, PER_ROW_MIN, PER_ROW_MAX } from './config.js';
 
 export const prefs = { perRow: PER_ROW_DEFAULT, highlight: HIGHLIGHTS[0].key };
-export let workspaces = [];     // reading tabs: { id, name }
+export let workspaces = [];     // reading tabs: { id, name, el, split, floating, geom }
 export let activeWs = null;
 export let files = [];          // { id, name, kind, source, content, size, addedAt, openedAt }
 export let notes = [];          // { id, fileId, fileName, quote, blockIndex, headingId, headingText, createdAt }
